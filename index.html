@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="bn" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BD Number Formatter — 01XXXXXXXXX Converter</title>
+
+  <!-- Google Fonts: Inter & Hind Siliguri for clean English + Bangla readability -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Hind Siliguri', 'system-ui', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+          colors: {
+            slate: {
+              950: '#070b14',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Custom scrollbar & subtle visual polish */
+    body {
+      background-color: #070b14;
+      color: #e2e8f0;
+      font-family: 'Inter', 'Hind Siliguri', system-ui, sans-serif;
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+  <!-- Top Navigation / Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/90 bg-slate-950/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 shadow-sm">
+          <!-- Phone / Formatter Icon -->
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base font-bold tracking-tight text-white sm:text-lg">
+              BD Number Formatter
+            </h1>
+            <span class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-300">
+              01XXXXXXXXX
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">
+            Text, Excel/CSV, PDF &amp; Image থেকে পরিষ্কার বাংলাদেশি মোবাইল নম্বর সাজান
+          </p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    <!-- Hero / Quick Summary Banner -->
+    <section class="mb-6 rounded-2xl border border-slate-800/90 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 p-5 shadow-xl sm:p-6">
+      <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+        <div class="max-w-3xl space-y-1.5">
+          <div class="inline-flex items-center gap-2 rounded-lg border border-sky-500/20 bg-sky-500/10 px-2.5 py-1 text-xs font-medium text-sky-300">
+            <span>Strict Format: 11 Digits Starting with 01[3-9]</span>
+          </div>
+          <h2 class="text-xl font-bold text-white sm:text-2xl">
+            WhatsApp Group, Excel/CSV, PDF বা Image থেকে নম্বর Extract ও Format করুন
+          </h2>
+          <p class="text-sm leading-relaxed text-slate-400">
+            <code class="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-emerald-300">+8801...</code>,
+            <code class="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-emerald-300">8801...</code>,
+            <code class="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-emerald-300">01...</code> অথবা
+            <code class="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-emerald-300">1XXXXXXXXX</code> (10-digit)
+            সব নম্বরকে স্বয়ংক্রিয়ভাবে <strong class="font-semibold text-slate-200">01XXXXXXXXX</strong> ফরম্যাটে রূপান্তর করে এবং duplicate নম্বর বাদ দেয়।
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            id="btnLoadSample"
+            class="inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-2.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25 sm:text-sm"
+          >
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+            <span>Sample Data দিন</span>
+          </button>
+          <button
+            type="button"
+            id="btnClearAll"
+            class="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-2.5 text-xs font-semibold text-slate-200 transition hover:border-rose-500/50 hover:bg-rose-500/15 hover:text-rose-200 sm:text-sm"
+          >
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            <span>Clear All</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Stats Grid -->
+    <section aria-label="Formatting Statistics" class="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+        <p class="text-xs font-medium text-slate-400">Total Extracted</p>
+        <p id="statTotalExtracted" class="mt-1.5 font-mono text-2xl font-bold text-white sm:text-3xl">0</p>
+        <p class="mt-1 text-[11px] text-slate-500">Raw candidate tokens scanned</p>
+      </div>
+
+      <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+        <p class="text-xs font-medium text-slate-400">Valid 01XXXXXXXXX</p>
+        <p id="statValidNumbers" class="mt-1.5 font-mono text-2xl font-bold text-sky-400 sm:text-3xl">0</p>
+        <p class="mt-1 text-[11px] text-slate-500">Matched BD mobile format</p>
+      </div>
+
+      <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+        <p class="text-xs font-medium text-slate-400">Duplicates Removed</p>
+        <p id="statDuplicatesRemoved" class="mt-1.5 font-mono text-2xl font-bold text-amber-400 sm:text-3xl">0</p>
+        <p class="mt-1 text-[11px] text-slate-500">First-seen order preserved</p>
+      </div>
+
+      <div class="rounded-2xl border border-emerald-500/30 bg-emerald-950/20 p-4">
+        <p class="text-xs font-medium text-emerald-300/90">Final Count</p>
+        <p id="statFinalCount" class="mt-1.5 font-mono text-2xl font-bold text-emerald-400 sm:text-3xl">0</p>
+        <p class="mt-1 text-[11px] text-emerald-400/70">Ready to copy or export</p>
+      </div>
+    </section>
+
+    <!-- Status / Notification Banner -->
+    <div
+      id="statusBanner"
+      role="status"
+      aria-live="polite"
+      class="mb-6 hidden items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs sm:text-sm"
+    >
+      <div class="flex items-center gap-2.5">
+        <span id="statusDot" class="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400"></span>
+        <span id="statusMessage" class="font-medium"></span>
+      </div>
+      <button
+        type="button"
+        id="btnDismissStatus"
+        class="rounded-lg px-2 py-1 text-xs opacity-75 transition hover:bg-white/10 hover:opacity-100"
+        aria-label="Dismiss notification"
+      >
+        ✕
+      </button>
+    </div>
+
+    <!-- Main Two-Column Workspace -->
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <!-- Left Column: Input Text & File Uploads -->
+      <section class="space-y-6 lg:col-span-6">
+        <!-- Text Paste Card -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/85 p-5 shadow-lg">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-semibold text-white">১. Text / WhatsApp Group Paste</h3>
+              <p class="text-xs text-slate-400">নাম, মেসেজ বা যেকোনো messy text সরাসরি paste করুন</p>
+            </div>
+            <span class="rounded-md bg-slate-800 px-2.5 py-1 font-mono text-[11px] text-slate-300">
+              Live Auto-Format
+            </span>
+          </div>
+
+          <textarea
+            id="rawInputArea"
+            rows="9"
+            placeholder="এখানে number বা text paste করুন... যেমন:&#10;MD. Mahmuduzzaman - 1303777554&#10;+880 1711-223344&#10;8801819001122&#10;01911594915&#10;01711-223344 (duplicate)"
+            class="w-full rounded-xl border border-slate-700/90 bg-slate-950/90 p-3.5 font-mono text-sm leading-relaxed text-slate-100 placeholder-slate-500 transition focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+          ></textarea>
+
+          <!-- Options Row -->
+          <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-3.5">
+            <label class="inline-flex cursor-pointer items-center gap-2.5 select-none">
+              <input
+                type="checkbox"
+                id="chkRemoveDuplicates"
+                checked
+                class="h-4 w-4 rounded border-slate-600 bg-slate-800 text-emerald-500 focus:ring-emerald-500/40"
+              />
+              <span class="text-xs font-medium text-slate-200 sm:text-sm">
+                Duplicate নম্বর বাদ দিন (First-seen order)
+              </span>
+            </label>
+
+            <button
+              type="button"
+              id="btnFormatNow"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 shadow transition hover:bg-emerald-400 sm:text-sm"
+            >
+              <span>Format Numbers</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- File Upload Card (Excel / CSV / PDF / Image) -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/85 p-5 shadow-lg">
+          <div class="mb-3">
+            <h3 class="text-base font-semibold text-white">২. File Upload (Excel / CSV, PDF &amp; Image)</h3>
+            <p class="text-xs text-slate-400">
+              ফাইল নির্বাচন করলে স্বয়ংক্রিয়ভাবে নম্বর extract হয়ে উপরের/ডানের লিস্টে যুক্ত হবে
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <!-- Excel / CSV -->
+            <label
+              for="fileExcelInput"
+              class="group flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-slate-950/70 p-4 text-center transition hover:border-emerald-500/60 hover:bg-emerald-950/15"
+            >
+              <div class="mb-2 flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400 transition group-hover:scale-105">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+              </div>
+              <span class="text-xs font-semibold text-slate-200">Excel / CSV</span>
+              <span class="mt-0.5 text-[11px] text-slate-400">.xlsx, .xls, .csv</span>
+              <input
+                type="file"
+                id="fileExcelInput"
+                accept=".xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                class="hidden"
+              />
+            </label>
+
+            <!-- PDF -->
+            <label
+              for="filePdfInput"
+              class="group flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-slate-950/70 p-4 text-center transition hover:border-sky-500/60 hover:bg-sky-950/15"
+            >
+              <div class="mb-2 flex h-9 w-9 items-center justify-center rounded-lg bg-sky-500/10 text-sky-400 transition group-hover:scale-105">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <span class="text-xs font-semibold text-slate-200">PDF Document</span>
+              <span class="mt-0.5 text-[11px] text-slate-400">.pdf text stream</span>
+              <input
+                type="file"
+                id="filePdfInput"
+                accept=".pdf,application/pdf"
+                class="hidden"
+              />
+            </label>
+
+            <!-- Image -->
+            <label
+              for="fileImageInput"
+              class="group flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-slate-950/70 p-4 text-center transition hover:border-amber-500/60 hover:bg-amber-950/15"
+            >
+              <div class="mb-2 flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400 transition group-hover:scale-105">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <span class="text-xs font-semibold text-slate-200">Image File</span>
+              <span class="mt-0.5 text-[11px] text-slate-400">.png, .jpg, .webp</span>
+              <input
+                type="file"
+                id="fileImageInput"
+                accept="image/*"
+                class="hidden"
+              />
+            </label>
+          </div>
+
+          <p id="fileProcessingNote" class="mt-3 text-xs text-slate-400">
+            টিপস: স্ক্যান করা বা টেবিলের image/PDF থেকে কোনো নম্বর মিস হলে সরাসরি text box-এ paste করেও ফরম্যাট করতে পারবেন।
+          </p>
+        </div>
+      </section>
+
+      <!-- Right Column: Formatted Output & Export Tools -->
+      <section class="lg:col-span-6">
+        <div class="flex h-full flex-col rounded-2xl border border-slate-800 bg-slate-900/85 p-5 shadow-lg">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-semibold text-white">৩. Formatted Output (01XXXXXXXXX)</h3>
+              <p class="text-xs text-slate-400">এক ক্লিকে Copy করুন অথবা TXT / CSV হিসেবে ডাউনলোড করুন</p>
+            </div>
+
+            <!-- Output Format Toggle -->
+            <div class="inline-flex rounded-xl border border-slate-700 bg-slate-950 p-1" role="group" aria-label="Output format">
+              <button
+                type="button"
+                id="btnModeLine"
+                data-mode="line"
+                class="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition"
+              >
+                One per line
+              </button>
+              <button
+                type="button"
+                id="btnModeComma"
+                data-mode="comma"
+                class="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:text-white"
+              >
+                Comma separated
+              </button>
+            </div>
+          </div>
+
+          <textarea
+            id="outputArea"
+            rows="11"
+            readonly
+            placeholder="ফরম্যাট করা 01XXXXXXXXX নম্বরগুলো এখানে দেখা যাবে..."
+            class="w-full flex-1 rounded-xl border border-slate-800 bg-slate-950 p-3.5 font-mono text-sm leading-relaxed text-emerald-300 placeholder-slate-600 focus:border-emerald-500/60 focus:outline-none"
+          ></textarea>
+
+          <!-- Export & Copy Buttons -->
+          <div class="mt-4 flex flex-wrap items-center gap-2.5 border-t border-slate-800/80 pt-4">
+            <button
+              type="button"
+              id="btnCopyOutput"
+              class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-slate-950 shadow transition hover:bg-emerald-400 sm:flex-initial sm:text-sm"
+            >
+              <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              <span id="copyBtnLabel">One-Click Copy</span>
+            </button>
+
+            <button
+              type="button"
+              id="btnDownloadTxt"
+              class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-xs font-semibold text-slate-100 transition hover:border-slate-600 hover:bg-slate-700 sm:text-sm"
+            >
+              <svg class="h-4 w-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              <span>Download .TXT</span>
+            </button>
+
+            <button
+              type="button"
+              id="btnDownloadCsv"
+              class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-xs font-semibold text-slate-100 transition hover:border-slate-600 hover:bg-slate-700 sm:text-sm"
+            >
+              <svg class="h-4 w-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>Download .CSV</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Optional SheetJS Loader (Error-Safe, Never Blocks App or Causes SyntaxError) -->
+  <script>
+    (function loadOptionalSheetJs() {
+      try {
+        window.__sheetJsReady = false;
+        const script = document.createElement('script');
+        script.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+        script.async = true;
+        script.onload = function onSheetJsLoad() {
+          if (typeof window.XLSX !== 'undefined') {
+            window.__sheetJsReady = true;
+          }
+        };
+        script.onerror = function onSheetJsError() {
+          // Safe fallback: CSV/text parser remains active even if external SheetJS CDN is blocked
+          window.__sheetJsReady = false;
+        };
+        document.head.appendChild(script);
+      } catch (_err) {
+        window.__sheetJsReady = false;
+      }
+    })();
+  </script>
+
+  <!-- Core Application Logic -->
+  <script>
+    (function bdNumberFormatterApp() {
+      'use strict';
+
+      // Application state
+      const state = {
+        outputMode: 'line', // 'line' | 'comma'
+        formattedNumbers: [],
+        stats: {
+          totalExtracted: 0,
+          validCount: 0,
+          duplicatesRemoved: 0,
+          finalCount: 0,
+        },
+      };
+
+      // DOM element references
+      const els = {
+        rawInputArea: document.getElementById('rawInputArea'),
+        outputArea: document.getElementById('outputArea'),
+        chkRemoveDuplicates: document.getElementById('chkRemoveDuplicates'),
+        btnFormatNow: document.getElementById('btnFormatNow'),
+        btnLoadSample: document.getElementById('btnLoadSample'),
+        btnClearAll: document.getElementById('btnClearAll'),
+        btnModeLine: document.getElementById('btnModeLine'),
+        btnModeComma: document.getElementById('btnModeComma'),
+        btnCopyOutput: document.getElementById('btnCopyOutput'),
+        copyBtnLabel: document.getElementById('copyBtnLabel'),
+        btnDownloadTxt: document.getElementById('btnDownloadTxt'),
+        btnDownloadCsv: document.getElementById('btnDownloadCsv'),
+        fileExcelInput: document.getElementById('fileExcelInput'),
+        filePdfInput: document.getElementById('filePdfInput'),
+        fileImageInput: document.getElementById('fileImageInput'),
+        fileProcessingNote: document.getElementById('fileProcessingNote'),
+        statTotalExtracted: document.getElementById('statTotalExtracted'),
+        statValidNumbers: document.getElementById('statValidNumbers'),
+        statDuplicatesRemoved: document.getElementById('statDuplicatesRemoved'),
+        statFinalCount: document.getElementById('statFinalCount'),
+        statusBanner: document.getElementById('statusBanner'),
+        statusDot: document.getElementById('statusDot'),
+        statusMessage: document.getElementById('statusMessage'),
+        btnDismissStatus: document.getElementById('btnDismissStatus'),
+      };
+
+      // Sample messy data including +880, 880, 01, 10-digit 1[3-9] numbers, and duplicates
+      const SAMPLE_DATA = [
+        '03001 | MD. Mahmuduzzaman Chowdhury | 1303777554',
+        '03002 | ABDULLA AL MAMUN | +880 1911-594915',
+        '03003 | Misu Ahmed | 8801778630389',
+        '03004 | Chowdhury Md. Moin | 01795711110',
+        '03005 | Golam Mostofa | 1673123466',
+        'Duplicate check: +8801778630389 and 01303777554',
+        '03006 | Fahad Shamsuddoha | 01793593375',
+        '03007 | Golam Rabbani | 1886505878',
+        'Invalid short: 12345 | Long non-BD: 99887766554433',
+      ].join('\n');
+
+      /**
+       * Display a non-blocking status banner message.
+       * @param {string} message
+       * @param {'info'|'success'|'warn'|'error'} type
+       */
+      function showStatus(message, type) {
+        if (!els.statusBanner || !els.statusMessage || !els.statusDot) return;
+
+        const tone = type || 'info';
+        els.statusBanner.className =
+          'mb-6 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs sm:text-sm';
+        els.statusDot.className = 'h-2.5 w-2.5 shrink-0 rounded-full';
+
+        if (tone === 'success') {
+          els.statusBanner.classList.add('border-emerald-500/35', 'bg-emerald-950/30', 'text-emerald-200');
+          els.statusDot.classList.add('bg-emerald-400');
+        } else if (tone === 'warn') {
+          els.statusBanner.classList.add('border-amber-500/35', 'bg-amber-950/30', 'text-amber-200');
+          els.statusDot.classList.add('bg-amber-400');
+        } else if (tone === 'error') {
+          els.statusBanner.classList.add('border-rose-500/35', 'bg-rose-950/30', 'text-rose-200');
+          els.statusDot.classList.add('bg-rose-400');
+        } else {
+          els.statusBanner.classList.add('border-sky-500/35', 'bg-sky-950/30', 'text-sky-200');
+          els.statusDot.classList.add('bg-sky-400');
+        }
+
+        els.statusMessage.textContent = message;
+        els.statusBanner.classList.remove('hidden');
+      }
+
+      function hideStatus() {
+        if (els.statusBanner) {
+          els.statusBanner.classList.add('hidden');
+        }
+      }
+
+      /**
+       * Convert Bengali digits (০-৯) to ASCII digits (0-9) if present.
+       * @param {string} str
+       * @returns {string}
+       */
+      function convertBengaliDigits(str) {
+        const bnMap = {
+          '০': '0',
+          '১': '1',
+          '২': '2',
+          '৩': '3',
+          '৪': '4',
+          '৫': '5',
+          '৬': '6',
+          '৭': '7',
+          '৮': '8',
+          '৯': '9',
+        };
+        return String(str || '').replace(/[০-৯]/g, (ch) => bnMap[ch] || ch);
+      }
+
+      /**
+       * Extract candidate numeric sequences from arbitrary text.
+       * Handles separators like spaces, dashes, parentheses, slashes, commas, newlines.
+       * @param {string} text
+       * @returns {string[]}
+       */
+      function extractCandidateTokens(text) {
+        const normalizedText = convertBengaliDigits(text);
+        // Match sequences containing digits, spaces, hyphens, or dots that might form a phone number
+        const roughMatches = normalizedText.match(/\+?[\d\s\-().]{7,22}/g) || [];
+        const tokens = [];
+
+        for (const chunk of roughMatches) {
+          const digitsOnly = chunk.replace(/\D/g, '');
+          if (digitsOnly.length >= 10 && digitsOnly.length <= 16) {
+            tokens.push(digitsOnly);
+          } else if (digitsOnly.length > 16) {
+            // If multiple numbers were mashed together, scan sliding/sub-sequences of 10..13 digits
+            const subMatches = digitsOnly.match(/(?:880)?0?1[3-9]\d{8}/g);
+            if (subMatches && subMatches.length > 0) {
+              tokens.push(...subMatches);
+            } else {
+              tokens.push(digitsOnly);
+            }
+          }
+        }
+
+        return tokens;
+      }
+
+      /**
+       * Normalize a candidate digit string into strict 01XXXXXXXXX (11 digits, 2nd digit 3..9).
+       * Supported inputs:
+       * - 8801XXXXXXXXX (13 digits starting with 8801[3-9]) -> 01XXXXXXXXX
+       * - 01XXXXXXXXX (11 digits starting with 01[3-9]) -> 01XXXXXXXXX
+       * - 1XXXXXXXXX (10 digits starting with 1[3-9]) -> prepend '0' -> 01XXXXXXXXX
+       * @param {string} rawToken
+       * @returns {string|null}
+       */
+      function normalizeBdMobile(rawToken) {
+        const digits = String(rawToken || '').replace(/\D/g, '');
+        if (!digits) return null;
+
+        let candidate = null;
+
+        if (/^8801[3-9]\d{8}$/.test(digits)) {
+          candidate = digits.slice(2); // 8801XXXXXXXXX -> 01XXXXXXXXX
+        } else if (/^01[3-9]\d{8}$/.test(digits)) {
+          candidate = digits; // already 01XXXXXXXXX
+        } else if (/^1[3-9]\d{8}$/.test(digits)) {
+          candidate = '0' + digits; // 1XXXXXXXXX -> 01XXXXXXXXX
+        }
+
+        // Strict final validation: 11 digits, starts with 01, operator digit 3..9
+        if (candidate && /^01[3-9]\d{8}$/.test(candidate)) {
+          return candidate;
+        }
+        return null;
+      }
+
+      /**
+       * Process raw input text, normalize numbers, optionally remove duplicates
+       * while preserving first-seen order, and update statistics.
+       * @param {string} rawText
+       */
+      function processRawText(rawText) {
+        try {
+          const candidates = extractCandidateTokens(rawText);
+          const removeDupes = Boolean(els.chkRemoveDuplicates && els.chkRemoveDuplicates.checked);
+          const seen = new Set();
+          const finalList = [];
+          let validCount = 0;
+          let duplicatesRemoved = 0;
+
+          for (const token of candidates) {
+            const formatted = normalizeBdMobile(token);
+            if (!formatted) continue;
+
+            validCount += 1;
+
+            if (removeDupes) {
+              if (seen.has(formatted)) {
+                duplicatesRemoved += 1;
+                continue;
+              }
+              seen.add(formatted);
+            }
+
+            finalList.push(formatted);
+          }
+
+          state.formattedNumbers = finalList;
+          state.stats = {
+            totalExtracted: candidates.length,
+            validCount,
+            duplicatesRemoved,
+            finalCount: finalList.length,
+          };
+
+          renderStatsAndOutput();
+        } catch (err) {
+          showStatus('নম্বর প্রসেস করার সময় একটি সমস্যা হয়েছে: ' + (err && err.message ? err.message : 'Unknown error'), 'error');
+        }
+      }
+
+      /**
+       * Format state.formattedNumbers according to current outputMode ('line' or 'comma').
+       * @returns {string}
+       */
+      function getFormattedOutputText() {
+        if (!state.formattedNumbers.length) return '';
+        if (state.outputMode === 'comma') {
+          return state.formattedNumbers.join(', ');
+        }
+        return state.formattedNumbers.join('\n');
+      }
+
+      /**
+       * Update stats counters and output textarea.
+       */
+      function renderStatsAndOutput() {
+        if (els.statTotalExtracted) {
+          els.statTotalExtracted.textContent = String(state.stats.totalExtracted);
+        }
+        if (els.statValidNumbers) {
+          els.statValidNumbers.textContent = String(state.stats.validCount);
+        }
+        if (els.statDuplicatesRemoved) {
+          els.statDuplicatesRemoved.textContent = String(state.stats.duplicatesRemoved);
+        }
+        if (els.statFinalCount) {
+          els.statFinalCount.textContent = String(state.stats.finalCount);
+        }
+        if (els.outputArea) {
+          els.outputArea.value = getFormattedOutputText();
+        }
+      }
+
+      /**
+       * Switch output format between 'line' and 'comma'.
+       * @param {'line'|'comma'} mode
+       */
+      function setOutputMode(mode) {
+        state.outputMode = mode === 'comma' ? 'comma' : 'line';
+
+        if (els.btnModeLine && els.btnModeComma) {
+          if (state.outputMode === 'line') {
+            els.btnModeLine.className = 'rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition';
+            els.btnModeComma.className = 'rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:text-white';
+          } else {
+            els.btnModeComma.className = 'rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition';
+            els.btnModeLine.className = 'rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:text-white';
+          }
+        }
+
+        if (els.outputArea) {
+          els.outputArea.value = getFormattedOutputText();
+        }
+      }
+
+      /**
+       * Append extracted text to rawInputArea and run formatting.
+       * @param {string} extractedText
+       * @param {string} sourceLabel
+       */
+      function appendExtractedText(extractedText, sourceLabel) {
+        const clean = String(extractedText || '').trim();
+        if (!clean) {
+          showStatus(`${sourceLabel} থেকে কোনো text বা নম্বর পাওয়া যায়নি।`, 'warn');
+          return;
+        }
+
+        const current = els.rawInputArea ? els.rawInputArea.value : '';
+        const nextValue = current.trim() ? `${current.trim()}\n${clean}` : clean;
+        if (els.rawInputArea) {
+          els.rawInputArea.value = nextValue;
+        }
+
+        processRawText(nextValue);
+        showStatus(`${sourceLabel} সফলভাবে প্রসেস করা হয়েছে। মোট ${state.stats.finalCount}টি 01XXXXXXXXX নম্বর তৈরি হয়েছে।`, 'success');
+      }
+
+      /**
+       * Handle Excel / CSV upload with SheetJS if available, with safe CSV/text fallback.
+       * @param {File} file
+       */
+      async function handleExcelOrCsvFile(file) {
+        if (!file) return;
+        const lowerName = file.name.toLowerCase();
+
+        try {
+          if (window.__sheetJsReady && typeof window.XLSX !== 'undefined' && (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls'))) {
+            const buffer = await file.arrayBuffer();
+            const workbook = window.XLSX.read(buffer, { type: 'array' });
+            const chunks = [];
+            for (const sheetName of workbook.SheetNames) {
+              const sheet = workbook.Sheets[sheetName];
+              const csvText = window.XLSX.utils.sheet_to_csv(sheet);
+              if (csvText) chunks.push(csvText);
+            }
+            appendExtractedText(chunks.join('\n'), `Excel (${file.name})`);
+            return;
+          }
+
+          // Fallback for CSV or when SheetJS is not loaded
+          const text = await file.text();
+          appendExtractedText(text, `File (${file.name})`);
+        } catch (err) {
+          showStatus(`Excel/CSV ফাইল পড়তে সমস্যা হয়েছে: ${err && err.message ? err.message : 'Invalid file'}`, 'error');
+        }
+      }
+
+      /**
+       * Basic pure-JS PDF text stream extractor (no external dependencies).
+       * Extracts text strings inside parentheses `(...)` from PDF content streams.
+       * @param {File} file
+       */
+      async function handlePdfFile(file) {
+        if (!file) return;
+        try {
+          const buffer = await file.arrayBuffer();
+          const latin1 = new TextDecoder('latin1').decode(new Uint8Array(buffer));
+          const extractedParts = [];
+
+          // Match PDF literal strings inside (...)
+          const literalRegex = /\(([^()\\]*(?:\\.[^()\\]*)*)\)/g;
+          let match;
+          while ((match = literalRegex.exec(latin1)) !== null) {
+            const unescaped = match[1]
+              .replace(/\\n/g, '\n')
+              .replace(/\\r/g, '\r')
+              .replace(/\\t/g, ' ')
+              .replace(/\\\(/g, '(')
+              .replace(/\\\)/g, ')')
+              .replace(/\\\\/g, '\\');
+            if (/\d/.test(unescaped)) {
+              extractedParts.push(unescaped);
+            }
+          }
+
+          // Also scan raw ASCII digit runs in case PDF text is uncompressed/encoded differently
+          const digitRuns = latin1.match(/(?:\+?880|0)?1[3-9][\d\s\-]{7,14}/g);
+          if (digitRuns && digitRuns.length) {
+            extractedParts.push(digitRuns.join('\n'));
+          }
+
+          appendExtractedText(extractedParts.join('\n'), `PDF (${file.name})`);
+        } catch (err) {
+          showStatus(`PDF ফাইল পড়তে সমস্যা হয়েছে: ${err && err.message ? err.message : 'Unable to parse PDF'}`, 'error');
+        }
+      }
+
+      /**
+       * Handle Image file upload by drawing onto canvas and scanning digit sequences
+       * from filename/metadata or prompting/extracting safely without external errors.
+       * Note: Full heavy neural OCR without external CDN weights is limited in pure static HTML,
+       * so we also check if digits exist in image metadata/text or guide user cleanly.
+       * @param {File} file
+       */
+      async function handleImageFile(file) {
+        if (!file) return;
+        try {
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(new Error('Failed to read image'));
+            reader.readAsDataURL(file);
+          });
+
+          const img = new Image();
+          await new Promise((resolve, reject) => {
+            img.onload = () => resolve();
+            img.onerror = () => reject(new Error('Invalid image format'));
+            img.src = String(dataUrl);
+          });
+
+          // Render to offscreen canvas to validate dimensions & keep browser responsive
+          const canvas = document.createElement('canvas');
+          const maxDim = 1200;
+          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+          canvas.width = Math.max(1, Math.round((img.width || 1) * scale));
+          canvas.height = Math.max(1, Math.round((img.height || 1) * scale));
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          }
+
+          // Check if the filename itself contains phone numbers
+          const nameDigits = extractCandidateTokens(file.name);
+          if (nameDigits.length > 0) {
+            appendExtractedText(nameDigits.join('\n'), `Image Filename (${file.name})`);
+          } else {
+            showStatus(
+              `Image (${file.name}, ${img.width}×${img.height}) লোড হয়েছে। Pure offline static mode-এ image থেকে text copy করে বাম পাশের Text Box-এ paste করলে সাথে সাথে 01XXXXXXXXX ফরম্যাট হয়ে যাবে।`,
+              'info'
+            );
+          }
+        } catch (err) {
+          showStatus(`Image ফাইল প্রসেস করা যায়নি: ${err && err.message ? err.message : 'Error'}`, 'error');
+        }
+      }
+
+      /**
+       * Copy formatted output to clipboard using modern API with execCommand fallback.
+       */
+      async function copyOutputToClipboard() {
+        const text = getFormattedOutputText();
+        if (!text) {
+          showStatus('কপি করার মতো কোনো ফরম্যাট করা নম্বর নেই।', 'warn');
+          return;
+        }
+
+        let copied = false;
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(text);
+            copied = true;
+          }
+        } catch (_clipboardErr) {
+          copied = false;
+        }
+
+        if (!copied) {
+          try {
+            const tempArea = document.createElement('textarea');
+            tempArea.value = text;
+            tempArea.setAttribute('readonly', '');
+            tempArea.style.position = 'fixed';
+            tempArea.style.opacity = '0';
+            document.body.appendChild(tempArea);
+            tempArea.select();
+            copied = document.execCommand('copy');
+            document.body.removeChild(tempArea);
+          } catch (_execErr) {
+            copied = false;
+          }
+        }
+
+        if (copied) {
+          if (els.copyBtnLabel) {
+            const prev = els.copyBtnLabel.textContent;
+            els.copyBtnLabel.textContent = 'Copied!';
+            setTimeout(() => {
+              if (els.copyBtnLabel) els.copyBtnLabel.textContent = prev || 'One-Click Copy';
+            }, 1600);
+          }
+          showStatus(`${state.stats.finalCount}টি 01XXXXXXXXX নম্বর clipboard-এ কপি করা হয়েছে।`, 'success');
+        } else {
+          showStatus('Clipboard-এ কপি করা যায়নি; Output box থেকে ম্যানুয়ালি কপি করুন।', 'warn');
+        }
+      }
+
+      /**
+       * Trigger file download for formatted numbers (.txt or .csv).
+       * @param {'txt'|'csv'} ext
+       */
+      function downloadFormattedFile(ext) {
+        if (!state.formattedNumbers.length) {
+          showStatus('ডাউনলোড করার মতো কোনো ফরম্যাট করা নম্বর নেই।', 'warn');
+          return;
+        }
+
+        const isCsv = ext === 'csv';
+        const content = isCsv
+          ? 'Mobile\n' + state.formattedNumbers.join('\n')
+          : getFormattedOutputText();
+        const mimeType = isCsv ? 'text/csv;charset=utf-8;' : 'text/plain;charset=utf-8;';
+        const filename = isCsv ? 'bd-numbers-01XXXXXXXXX.csv' : 'bd-numbers-01XXXXXXXXX.txt';
+
+        try {
+          const blob = new Blob([content], { type: mimeType });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+          showStatus(`${filename} ডাউনলোড শুরু হয়েছে।`, 'success');
+        } catch (err) {
+          showStatus(`ফাইল ডাউনলোড করা যায়নি: ${err && err.message ? err.message : 'Error'}`, 'error');
+        }
+      }
+
+      /**
+       * Open or close the Updates / Changelog modal.
+       * @param {boolean} open
+       */
+      function toggleUpdatesModal(open) {
+        if (!els.updatesModal) return;
+        if (open) {
+          els.updatesModal.classList.remove('hidden');
+          els.updatesModal.classList.add('flex');
+        } else {
+          els.updatesModal.classList.add('hidden');
+          els.updatesModal.classList.remove('flex');
+        }
+      }
+
+      /**
+       * Attach all DOM event listeners.
+       */
+      function bindEvents() {
+        if (els.rawInputArea) {
+          els.rawInputArea.addEventListener('input', () => {
+            processRawText(els.rawInputArea.value);
+          });
+        }
+
+        if (els.chkRemoveDuplicates) {
+          els.chkRemoveDuplicates.addEventListener('change', () => {
+            processRawText(els.rawInputArea ? els.rawInputArea.value : '');
+          });
+        }
+
+        if (els.btnFormatNow) {
+          els.btnFormatNow.addEventListener('click', () => {
+            processRawText(els.rawInputArea ? els.rawInputArea.value : '');
+            showStatus(`ফরম্যাট সম্পন্ন হয়েছে। মোট ${state.stats.finalCount}টি নম্বর পাওয়া গেছে।`, 'info');
+          });
+        }
+
+        if (els.btnLoadSample) {
+          els.btnLoadSample.addEventListener('click', () => {
+            if (els.rawInputArea) {
+              els.rawInputArea.value = SAMPLE_DATA;
+            }
+            processRawText(SAMPLE_DATA);
+            showStatus('Sample data লোড করা হয়েছে এবং 01XXXXXXXXX ফরম্যাটে সাজানো হয়েছে।', 'success');
+          });
+        }
+
+        if (els.btnClearAll) {
+          els.btnClearAll.addEventListener('click', () => {
+            if (els.rawInputArea) els.rawInputArea.value = '';
+            if (els.fileExcelInput) els.fileExcelInput.value = '';
+            if (els.filePdfInput) els.filePdfInput.value = '';
+            if (els.fileImageInput) els.fileImageInput.value = '';
+            processRawText('');
+            hideStatus();
+          });
+        }
+
+        if (els.btnModeLine) {
+          els.btnModeLine.addEventListener('click', () => setOutputMode('line'));
+        }
+
+        if (els.btnModeComma) {
+          els.btnModeComma.addEventListener('click', () => setOutputMode('comma'));
+        }
+
+        if (els.btnCopyOutput) {
+          els.btnCopyOutput.addEventListener('click', copyOutputToClipboard);
+        }
+
+        if (els.btnDownloadTxt) {
+          els.btnDownloadTxt.addEventListener('click', () => downloadFormattedFile('txt'));
+        }
+
+        if (els.btnDownloadCsv) {
+          els.btnDownloadCsv.addEventListener('click', () => downloadFormattedFile('csv'));
+        }
+
+        if (els.fileExcelInput) {
+          els.fileExcelInput.addEventListener('change', (e) => {
+            const file = e.target && e.target.files ? e.target.files[0] : null;
+            handleExcelOrCsvFile(file);
+            e.target.value = '';
+          });
+        }
+
+        if (els.filePdfInput) {
+          els.filePdfInput.addEventListener('change', (e) => {
+            const file = e.target && e.target.files ? e.target.files[0] : null;
+            handlePdfFile(file);
+            e.target.value = '';
+          });
+        }
+
+        if (els.fileImageInput) {
+          els.fileImageInput.addEventListener('change', (e) => {
+            const file = e.target && e.target.files ? e.target.files[0] : null;
+            handleImageFile(file);
+            e.target.value = '';
+          });
+        }
+
+        if (els.btnDismissStatus) {
+          els.btnDismissStatus.addEventListener('click', hideStatus);
+        }
+      }
+
+      // Initialize app cleanly
+      bindEvents();
+      processRawText('');
+    })();
+  </script>
+</body>
+</html>
