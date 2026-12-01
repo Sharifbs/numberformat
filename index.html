@@ -299,7 +299,7 @@
           </div>
 
           <p id="fileProcessingNote" class="mt-3 text-xs text-slate-400">
-            টিপস: স্ক্যান করা বা টেবিলের image/PDF থেকে কোনো নম্বর মিস হলে সরাসরি text box-এ paste করেও ফরম্যাট করতে পারবেন।
+            টিপস: স্ক্যান করা বা টেবিলের image/PDF থেকে স্বয়ংক্রিয়ভাবে নম্বর extract হয়; কোনো নম্বর মিস হলে সরাসরি text box-এ paste করেও ফরম্যাট করতে পারবেন।
           </p>
         </div>
       </section>
@@ -827,23 +827,24 @@
         let result = '';
         let i = 0;
         while (i < arrayBody.length) {
-          const ch = arrayBody[i];
-          if (ch === '(') {
-            i += 1;
-            let lit = '';
-            while (i < arrayBody.length) {
-              const c = arrayBody[i];
-              if (c === '\\') {
-                lit += c;
-                if (i + 1 < arrayBody.length) {
-                  i += 1;
-                  lit += arrayBody[i];
+              // Positioning operators Td / TD / T* often indicate a new line/row
+              if (/[A-Za-z*]/.test(ch)) {
+                let op = '';
+                let k = i;
+                while (k < section.length && /[A-Za-z*']/.test(section[k])) {
+                  op += section[k];
+                  k += 1;
                 }
-              } else if (c === ')') {
-                break;
-              } else {
-                lit += c;
+                if (op === 'Td' || op === 'TD' || op === 'T*' || op === 'Tm') {
+                  if (currentLine.trim()) {
+                    collectedLines.push(currentLine.trim());
+                    currentLine = '';
+                  }
+                }
+                i = k;
+                continue;
               }
+
               i += 1;
             }
             result += unescapePdfLiteralString(lit);
@@ -873,236 +874,455 @@
       }
 
       /**
-       * Extract readable text from a decoded or uncompressed PDF content stream
-       * using PDF text object blocks (BT ... ET) and text operators (Tj, TJ, ', ").
-       * @param {string} streamText
+       * Render a canvas into a high-contrast upscaled digit canvas and recognize
+       * horizontal lines of digits (such as table columns or phone numbers).
+       * @param {HTMLCanvasElement} sourceCanvas
        * @returns {string}
        */
-      function extractTextFromPdfContentStream(streamText) {
-        if (!streamText) return '';
-
-        const blocks = [];
-        const btEtRegex = /BT\b([\s\S]*?)\bET\b/g;
-        let btMatch;
-        while ((btMatch = btEtRegex.exec(streamText)) !== null) {
-          blocks.push(btMatch[1]);
+      function extractDigitsFromCanvas(sourceCanvas) {
+        if (!sourceCanvas || !sourceCanvas.width || !sourceCanvas.height) {
+          return '';
         }
 
-        // If no explicit BT...ET wrapper was found in a snippet, still scan operators safely
-        const sourceSections = blocks.length > 0 ? blocks : [streamText];
-        const collectedLines = [];
+        // Upscale small/medium images or table crops so thin strokes are clearly resolved
+        const minSide = Math.min(sourceCanvas.width, sourceCanvas.height);
+        const scale = minSide < 900 ? Math.min(3, Math.max(1.5, 1100 / Math.max(sourceCanvas.width, 400))) : 1.25;
+        const w = Math.min(2600, Math.max(64, Math.round(sourceCanvas.width * scale)));
+        const h = Math.min(3400, Math.max(64, Math.round(sourceCanvas.height * scale)));
 
-        for (const section of sourceSections) {
-          let currentLine = '';
-          let i = 0;
+        const workCanvas = document.createElement('canvas');
+        workCanvas.width = w;
+        workCanvas.height = h;
+        const ctx = workCanvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return '';
 
-          while (i < section.length) {
-            const ch = section[i];
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(sourceCanvas, 0, 0, w, h);
 
-            // Skip PDF comments
-            if (ch === '%') {
-              const eol = section.indexOf('\n', i);
-              i = eol === -1 ? section.length : eol + 1;
-              continue;
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+
+        // Compute luminance and adaptive threshold
+        const lum = new Float32Array(w * h);
+        let sumLum = 0;
+        for (let i = 0; i < w * h; i++) {
+          const idx = i * 4;
+          const y = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+          lum[i] = y;
+          sumLum += y;
+        }
+        const meanLum = sumLum / (w * h);
+        const isDarkBg = meanLum < 128;
+        const thresh = isDarkBg ? Math.max(85, meanLum * 1.15) : Math.min(215, meanLum * 0.78);
+
+        // Binary mask: 1 = foreground ink (dark on light, or light on dark)
+        const fg = new Uint8Array(w * h);
+        for (let i = 0; i < w * h; i++) {
+          fg[i] = isDarkBg ? (lum[i] > thresh ? 1 : 0) : (lum[i] < thresh ? 1 : 0);
+        }
+
+        // Detect horizontal text rows via ink density projection
+        const rowCounts = new Int32Array(h);
+        for (let y = 0; y < h; y++) {
+          let c = 0;
+          const rowOff = y * w;
+          for (let x = 0; x < w; x++) {
+            if (fg[rowOff + x]) c++;
+          }
+          rowCounts[y] = c;
+        }
+
+        const minRowInk = Math.max(3, Math.round(w * 0.008));
+        const bands = [];
+        let inBand = false;
+        let bandStart = 0;
+        for (let y = 0; y < h; y++) {
+          if (rowCounts[y] >= minRowInk && !inBand) {
+            inBand = true;
+            bandStart = y;
+          } else if ((rowCounts[y] < minRowInk || y === h - 1) && inBand) {
+            inBand = false;
+            const bandEnd = rowCounts[y] < minRowInk ? y - 1 : y;
+            if (bandEnd - bandStart >= 7) {
+              bands.push({ top: bandStart, bottom: bandEnd });
             }
+          }
+        }
 
-            // Literal string (...) followed by text operator (Tj, ', ")
-            if (ch === '(') {
-              i += 1;
-              let lit = '';
-              while (i < section.length) {
-                const c = section[i];
-                if (c === '\\') {
-                  lit += c;
-                  if (i + 1 < section.length) {
-                    i += 1;
-                    lit += section[i];
+        // Build multi-font normalized digit templates (0..9) at 16x24 resolution
+        const tplW = 16;
+        const tplH = 24;
+        const templates = buildDigitTemplates(tplW, tplH);
+
+        const extractedLines = [];
+
+        for (const band of bands) {
+          const top = Math.max(0, band.top - 1);
+          const bottom = Math.min(h - 1, band.bottom + 1);
+          const bh = bottom - top + 1;
+          if (bh < 8 || bh > h * 0.45) continue;
+
+          // Column projection inside this horizontal band
+          const colCounts = new Int32Array(w);
+          for (let x = 0; x < w; x++) {
+            let c = 0;
+            for (let y = top; y <= bottom; y++) {
+              if (fg[y * w + x]) c++;
+            }
+            colCounts[x] = c;
+          }
+
+          // Group adjacent active columns into glyph boxes
+          const boxes = [];
+          let inBox = false;
+          let boxStart = 0;
+          for (let x = 0; x < w; x++) {
+            if (colCounts[x] > 0 && !inBox) {
+              inBox = true;
+              boxStart = x;
+            } else if ((colCounts[x] === 0 || x === w - 1) && inBox) {
+              inBox = false;
+              const boxEnd = colCounts[x] === 0 ? x - 1 : x;
+              const bw = boxEnd - boxStart + 1;
+              if (bw >= 2 && bw <= bh * 2.2) {
+                // Tight vertical bounds within [top, bottom]
+                let y0 = bottom;
+                let y1 = top;
+                for (let y = top; y <= bottom; y++) {
+                  const rowOff = y * w;
+                  for (let gx = boxStart; gx <= boxEnd; gx++) {
+                    if (fg[rowOff + gx]) {
+                      if (y < y0) y0 = y;
+                      if (y > y1) y1 = y;
+                    }
                   }
-                } else if (c === ')') {
+                }
+                const tightH = y1 - y0 + 1;
+                if (tightH >= 7) {
+                  boxes.push({ x0: boxStart, x1: boxEnd, y0, y1, w: bw, h: tightH });
+                }
+              }
+            }
+          }
+
+          if (!boxes.length) continue;
+
+          // Match each glyph box against digit templates
+          const lineChars = [];
+          let prevRight = null;
+
+          for (const b of boxes) {
+            if (prevRight !== null && b.x0 - prevRight > Math.max(10, b.h * 0.9)) {
+              lineChars.push(' ');
+            }
+            prevRight = b.x1;
+
+            const digit = classifyGlyphBox(fg, w, b, templates, tplW, tplH);
+            if (digit !== null) {
+              lineChars.push(digit);
+            } else {
+              lineChars.push(' ');
+            }
+          }
+
+          const lineStr = lineChars.join('').replace(/\s+/g, ' ').trim();
+          const digitRuns = lineStr.match(/\d{9,15}/g);
+          if (digitRuns && digitRuns.length > 0) {
+            extractedLines.push(digitRuns.join(' '));
+          } else if (/\d/.test(lineStr)) {
+            extractedLines.push(lineStr);
+          }
+        }
+
+        return extractedLines.join('\n').trim();
+      }
+
+      /**
+       * Generate clean synthetic digit templates across common sans/mono/bold styles.
+       * @param {number} tplW
+       * @param {number} tplH
+       * @returns {Object<string, Float32Array[]>}
+       */
+      function buildDigitTemplates(tplW, tplH) {
+        const fonts = [
+          `bold ${Math.round(tplH * 0.88)}px "Inter", Arial, sans-serif`,
+          `${Math.round(tplH * 0.88)}px "Inter", Arial, sans-serif`,
+          `bold ${Math.round(tplH * 0.86)}px "Courier New", monospace`,
+          `${Math.round(tplH * 0.86)}px "Courier New", monospace`,
+        ];
+
+        const map = {};
+        for (let d = 0; d <= 9; d++) {
+          const ch = String(d);
+          map[ch] = [];
+
+          for (const fontSpec of fonts) {
+            const c = document.createElement('canvas');
+            c.width = tplW * 2;
+            c.height = tplH * 2;
+            const g = c.getContext('2d', { willReadFrequently: true });
+            if (!g) continue;
+
+            g.fillStyle = '#ffffff';
+            g.fillRect(0, 0, c.width, c.height);
+            g.fillStyle = '#000000';
+            g.font = fontSpec;
+            g.textAlign = 'center';
+            g.textBaseline = 'middle';
+            g.fillText(ch, c.width / 2, c.height / 2 + 1);
+
+            const px = g.getImageData(0, 0, c.width, c.height).data;
+            let minX = c.width;
+            let maxX = 0;
+            let minY = c.height;
+            let maxY = 0;
+            for (let y = 0; y < c.height; y++) {
+              for (let x = 0; x < c.width; x++) {
+                const lum = px[(y * c.width + x) * 4];
+                if (lum < 150) {
+                  if (x < minX) minX = x;
+                  if (x > maxX) maxX = x;
+                  if (y < minY) minY = y;
+                  if (y > maxY) maxY = y;
+                }
+              }
+            }
+
+            if (maxX >= minX && maxY >= minY) {
+              const normCanvas = document.createElement('canvas');
+              normCanvas.width = tplW;
+              normCanvas.height = tplH;
+              const nctx = normCanvas.getContext('2d', { willReadFrequently: true });
+              if (!nctx) continue;
+
+              nctx.fillStyle = '#ffffff';
+              nctx.fillRect(0, 0, tplW, tplH);
+              const pad = 2;
+              nctx.drawImage(
+                c,
+                minX,
+                minY,
+                maxX - minX + 1,
+                maxY - minY + 1,
+                pad,
+                pad,
+                tplW - pad * 2,
+                tplH - pad * 2
+              );
+
+              const ndata = nctx.getImageData(0, 0, tplW, tplH).data;
+              const vec = new Float32Array(tplW * tplH);
+              let norm = 0;
+              for (let i = 0; i < tplW * tplH; i++) {
+                const v = ndata[i * 4] < 165 ? 1 : 0;
+                vec[i] = v;
+                norm += v * v;
+              }
+              const denom = Math.sqrt(norm) || 1;
+              for (let i = 0; i < vec.length; i++) {
+                vec[i] /= denom;
+              }
+              map[ch].push(vec);
+            }
+          }
+        }
+        return map;
+      }
+
+      /**
+       * Classify a single bounding box into digit '0'..'9' or null if not a confident digit.
+       * @param {Uint8Array} fg
+       * @param {number} strideW
+       * @param {{x0:number,x1:number,y0:number,y1:number,w:number,h:number}} box
+       * @param {Object<string, Float32Array[]>} templates
+       * @param {number} tplW
+       * @param {number} tplH
+       * @returns {string|null}
+       */
+      function classifyGlyphBox(fg, strideW, box, templates, tplW, tplH) {
+        // Reject overly wide connected blobs (e.g., full words or merged table borders)
+        const aspect = box.w / Math.max(1, box.h);
+        if (aspect > 1.35) return null;
+
+        const normCanvas = document.createElement('canvas');
+        normCanvas.width = tplW;
+        normCanvas.height = tplH;
+        const ctx = normCanvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return null;
+
+        const srcCanvas = document.createElement('canvas');
+        srcCanvas.width = box.w;
+        srcCanvas.height = box.h;
+        const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
+        if (!sctx) return null;
+
+        const simg = sctx.createImageData(box.w, box.h);
+        for (let y = 0; y < box.h; y++) {
+          const srcRow = (box.y0 + y) * strideW;
+          const dstRow = y * box.w * 4;
+          for (let x = 0; x < box.w; x++) {
+            const on = fg[srcRow + box.x0 + x] ? 0 : 255;
+            simg.data[dstRow + x * 4] = on;
+            simg.data[dstRow + x * 4 + 1] = on;
+            simg.data[dstRow + x * 4 + 2] = on;
+            simg.data[dstRow + x * 4 + 3] = 255;
+          }
+        }
+        sctx.putImageData(simg, 0, 0);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, tplW, tplH);
+        const pad = 2;
+        ctx.drawImage(srcCanvas, 0, 0, box.w, box.h, pad, pad, tplW - pad * 2, tplH - pad * 2);
+
+        const ndata = ctx.getImageData(0, 0, tplW, tplH).data;
+        const vec = new Float32Array(tplW * tplH);
+        let normSq = 0;
+        let inkCount = 0;
+        for (let i = 0; i < tplW * tplH; i++) {
+          const v = ndata[i * 4] < 165 ? 1 : 0;
+          vec[i] = v;
+          normSq += v * v;
+          if (v) inkCount++;
+        }
+        if (inkCount < 6) return null;
+
+        const denom = Math.sqrt(normSq) || 1;
+        for (let i = 0; i < vec.length; i++) {
+          vec[i] /= denom;
+        }
+
+        let bestDigit = null;
+        let bestScore = -1;
+
+        for (let d = 0; d <= 9; d++) {
+          const ch = String(d);
+          const list = templates[ch] || [];
+          for (const tpl of list) {
+            let dot = 0;
+            for (let i = 0; i < vec.length; i++) {
+              dot += vec[i] * tpl[i];
+            }
+            if (dot > bestScore) {
+              bestScore = dot;
+              bestDigit = ch;
+            }
+          }
+        }
+
+        return bestScore >= 0.56 ? bestDigit : null;
+      }
+
+      /**
+       * Render PDF pages onto offscreen canvases and extract digits/text if stream text
+       * was absent or incomplete (for scanned/table/vector-path PDFs).
+       * @param {ArrayBuffer} arrayBuffer
+       * @returns {Promise<string>}
+       */
+      async function extractPdfViaCanvasFallback(arrayBuffer) {
+        try {
+          if (typeof pdfjsLib !== 'undefined' && typeof pdfjsLib.getDocument === 'function') {
+            const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+            const doc = await loadingTask.promise;
+            const pageTexts = [];
+            const pageLimit = Math.min(doc.numPages || 1, 25);
+
+            for (let p = 1; p <= pageLimit; p++) {
+              const page = await doc.getPage(p);
+              const textContent = await page.getTextContent();
+              const strings = (textContent.items || []).map((item) => item.str || '').join(' ');
+              if (strings.trim()) {
+                pageTexts.push(strings.trim());
+              } else {
+                const viewport = page.getViewport({ scale: 2.0 });
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(viewport.width);
+                canvas.height = Math.round(viewport.height);
+                const ctx = canvas.getContext('2d');
+                if (ctx) {
+                  await page.render({ canvasContext: ctx, viewport }).promise;
+                  const ocrText = extractDigitsFromCanvas(canvas);
+                  if (ocrText) pageTexts.push(ocrText);
+                }
+              }
+            }
+            return pageTexts.join('\n').trim();
+          }
+        } catch (_pdfjsErr) {
+          // Fallback continues safely below
+        }
+
+        // Pure browser fallback: scan embedded JPEG/PNG image streams inside PDF and run digit extraction
+        try {
+          const bytes = new Uint8Array(arrayBuffer);
+          const jpegStart = [0xff, 0xd8, 0xff];
+          const jpegEnd = [0xff, 0xd9];
+          const extracted = [];
+
+          for (let i = 0; i < bytes.length - 4; i++) {
+            if (bytes[i] === jpegStart[0] && bytes[i + 1] === jpegStart[1] && bytes[i + 2] === jpegStart[2]) {
+              let endPos = -1;
+              for (let j = i + 3; j < bytes.length - 1; j++) {
+                if (bytes[j] === jpegEnd[0] && bytes[j + 1] === jpegEnd[1]) {
+                  endPos = j + 2;
                   break;
-                } else {
-                  lit += c;
                 }
-                i += 1;
               }
-              const decoded = unescapePdfLiteralString(lit);
-              const afterParen = section.slice(i + 1, i + 16);
-
-              if (/^\s*(?:Tj|'|")(?![A-Za-z0-9_])/.test(afterParen)) {
-                if (/^\s*(?:'|")(?![A-Za-z0-9_])/.test(afterParen) && currentLine.trim()) {
-                  collectedLines.push(currentLine.trim());
-                  currentLine = '';
+              if (endPos > i + 10) {
+                const slice = bytes.subarray(i, endPos);
+                const blob = new Blob([slice], { type: 'image/jpeg' });
+                const url = URL.createObjectURL(blob);
+                try {
+                  const img = new Image();
+                  await new Promise((resolve, reject) => {
+                    img.onload = () => resolve();
+                    img.onerror = () => reject(new Error('Embedded PDF image decode failed'));
+                    img.src = url;
+                  });
+                  const c = document.createElement('canvas');
+                  c.width = img.width || 1;
+                  c.height = img.height || 1;
+                  const ctx = c.getContext('2d');
+                  if (ctx) {
+                    ctx.drawImage(img, 0, 0);
+                    const digits = extractDigitsFromCanvas(c);
+                    if (digits) extracted.push(digits);
+                  }
+                } catch (_imgErr) {
+                  // Ignore unreadable embedded image
+                } finally {
+                  URL.revokeObjectURL(url);
                 }
-                currentLine += decoded;
-              }
-              i += 1;
-              continue;
-            }
-
-            // Array [...] followed by TJ operator
-            if (ch === '[') {
-              let depth = 1;
-              let j = i + 1;
-              while (j < section.length && depth > 0) {
-                if (section[j] === '\\') {
-                  j += 2;
-                  continue;
-                }
-                if (section[j] === '[') depth += 1;
-                else if (section[j] === ']') depth -= 1;
-                j += 1;
-              }
-              if (depth === 0) {
-                const arrayBody = section.slice(i + 1, j - 1);
-                const afterBracket = section.slice(j, j + 16);
-                if (/^\s*TJ(?![A-Za-z0-9_])/.test(afterBracket)) {
-                  currentLine += extractFromPdfArrayToken(arrayBody);
-                }
-                i = j;
-                continue;
+                i = endPos - 1;
               }
             }
-
-            // Positioning operators Td / TD / T* often indicate a new line/row
-            if (/[A-Za-z*]/.test(ch)) {
-              let op = '';
-              let k = i;
-              while (k < section.length && /[A-Za-z*']/.test(section[k])) {
-                op += section[k];
-                k += 1;
-              }
-              if (op === 'Td' || op === 'TD' || op === 'T*') {
-                if (currentLine.trim()) {
-                  collectedLines.push(currentLine.trim());
-                  currentLine = '';
-                }
-              }
-              i = k;
-              continue;
-            }
-
-            i += 1;
           }
 
-          if (currentLine.trim()) {
-            collectedLines.push(currentLine.trim());
-          }
+          return extracted.join('\n').trim();
+        } catch (_err) {
+          return '';
         }
-
-        // Filter out lines that are overwhelmingly non-printable control/binary symbols
-        const cleanLines = collectedLines
-          .map((line) => line.replace(/[^\x20-\x7E\u0980-\u09FF\n\r\t]/g, ' ').replace(/\s+/g, ' ').trim())
-          .filter((line) => {
-            if (!line) return false;
-            const printableCount = (line.match(/[A-Za-z0-9\u0980-\u09FF]/g) || []).length;
-            return printableCount >= 2;
-          });
-
-        return cleanLines.join('\n');
-      }
-
-      /**
-       * Decompress a Uint8Array using native DecompressionStream ('deflate' or 'deflate-raw').
-       * Returns null if DecompressionStream is unavailable or decompression fails.
-       * @param {Uint8Array} compressedBytes
-       * @returns {Promise<string|null>}
-       */
-      async function inflatePdfStreamBytes(compressedBytes) {
-        if (typeof DecompressionStream === 'undefined' || !compressedBytes || !compressedBytes.length) {
-          return null;
-        }
-
-        const formats = ['deflate', 'deflate-raw'];
-        for (const fmt of formats) {
-          try {
-            const ds = new DecompressionStream(fmt);
-            const writer = ds.writable.getWriter();
-            await writer.write(compressedBytes);
-            await writer.close();
-
-            const decompressedBuffer = await new Response(ds.readable).arrayBuffer();
-            return new TextDecoder('latin1').decode(new Uint8Array(decompressedBuffer));
-          } catch (_err) {
-            // Try next decompression format
-          }
-        }
-        return null;
-      }
-
-      /**
-       * Locate `stream ... endstream` byte ranges inside a PDF byte array.
-       * @param {Uint8Array} bytes
-       * @returns {Array<{ dictText: string, dataBytes: Uint8Array, startIdx: number }>}
-       */
-      function findPdfStreams(bytes) {
-        const latin1 = new TextDecoder('latin1').decode(bytes);
-        const streams = [];
-        let searchPos = 0;
-
-        while (searchPos < latin1.length) {
-          const streamIdx = latin1.indexOf('stream', searchPos);
-          if (streamIdx === -1) break;
-
-          // Ensure 'stream' is a standalone keyword
-          const prevChar = streamIdx > 0 ? latin1[streamIdx - 1] : '\n';
-          const nextChar = streamIdx + 6 < latin1.length ? latin1[streamIdx + 6] : '\n';
-          const isKeyword = /[\s\r\n>/\])]/.test(prevChar) && (nextChar === '\r' || nextChar === '\n' || nextChar === ' ');
-
-          if (!isKeyword) {
-            searchPos = streamIdx + 6;
-            continue;
-          }
-
-          // Determine start of stream payload after \r\n or \n
-          let payloadStart = streamIdx + 6;
-          if (latin1[payloadStart] === '\r' && latin1[payloadStart + 1] === '\n') {
-            payloadStart += 2;
-          } else if (latin1[payloadStart] === '\n' || latin1[payloadStart] === '\r') {
-            payloadStart += 1;
-          }
-
-          const endStreamIdx = latin1.indexOf('endstream', payloadStart);
-          if (endStreamIdx === -1) break;
-
-          // Trim trailing \r\n or \n right before endstream
-          let payloadEnd = endStreamIdx;
-          if (payloadEnd > payloadStart && latin1[payloadEnd - 1] === '\n') {
-            payloadEnd -= 1;
-            if (payloadEnd > payloadStart && latin1[payloadEnd - 1] === '\r') {
-              payloadEnd -= 1;
-            }
-          } else if (payloadEnd > payloadStart && latin1[payloadEnd - 1] === '\r') {
-            payloadEnd -= 1;
-          }
-
-          // Look back up to 600 chars for the stream dictionary
-          const dictStart = Math.max(0, streamIdx - 600);
-          const dictText = latin1.slice(dictStart, streamIdx);
-
-          streams.push({
-            dictText,
-            dataBytes: bytes.subarray(payloadStart, payloadEnd),
-            startIdx: streamIdx,
-          });
-
-          searchPos = endStreamIdx + 9;
-        }
-
-        return streams;
       }
 
       /**
        * Parse a PDF file safely in pure JavaScript:
        * - Detects encrypted PDFs early and warns clearly
        * - Decompresses FlateDecode streams via DecompressionStream when supported
-       * - Extracts text via BT...ET / Tj / TJ / ' / " operators rather than raw binary bytes
-       * - Warns clearly if the PDF is scanned/image-only or uses unsupported compression/encoding
+       * - Extracts text via BT...ET / Tj / TJ / ' / " / Tm operators
+       * - Falls back to canvas/embedded-image digit extraction when needed
        * @param {File} file
        */
       async function handlePdfFile(file) {
         if (!file) return;
 
         try {
+          if (els.fileProcessingNote) {
+            els.fileProcessingNote.textContent = `PDF (${file.name}) থেকে নম্বর extract করা হচ্ছে...`;
+          }
+
           const buffer = await file.arrayBuffer();
           const bytes = new Uint8Array(buffer);
           const headerText = new TextDecoder('latin1').decode(bytes.subarray(0, Math.min(bytes.length, 4096)));
@@ -1117,34 +1337,25 @@
           // Check for encrypted / password-protected PDF
           if (/\/Encrypt\b/.test(fullLatin1)) {
             showStatus(
-              `PDF (${file.name}) এনক্রিপ্টেড বা পাসওয়ার্ড সুরক্ষিত। ব্রাউজারে সরাসরি এর text stream পড়া যায়নি; কোনো fake নম্বর তৈরি করা হয়নি।`,
+              `PDF (${file.name}) এনক্রিপ্টেড বা পাসওয়ার্ড সুরক্ষিত। পাসওয়ার্ড ছাড়া এর text পড়া যায়নি।`,
               'warn'
             );
             return;
           }
 
-          const hasImageXObject = /\/Subtype\s*\/Image\b/.test(fullLatin1);
-          const hasUnsupportedFilter = /\/(?:LZWDecode|ASCII85Decode|ASCIIHexDecode|RunLengthDecode|DCTDecode|JPXDecode|JBIG2Decode|CCITTFaxDecode)\b/.test(fullLatin1);
           const streams = findPdfStreams(bytes);
-
           const extractedChunks = [];
-          let flateFailedCount = 0;
-          let flateAttemptedCount = 0;
 
           for (const st of streams) {
             const isFlate = /\/FlateDecode\b/.test(st.dictText);
             let contentText = '';
 
             if (isFlate) {
-              flateAttemptedCount += 1;
               const inflated = await inflatePdfStreamBytes(st.dataBytes);
               if (inflated) {
                 contentText = extractTextFromPdfContentStream(inflated);
-              } else {
-                flateFailedCount += 1;
               }
             } else {
-              // Only treat non-Flate stream as plain text if it does not declare a binary/image filter
               const hasOtherFilter = /\/Filter\b/.test(st.dictText);
               if (!hasOtherFilter) {
                 const rawStreamStr = new TextDecoder('latin1').decode(st.dataBytes);
@@ -1163,72 +1374,56 @@
             extractedChunks.push(outsideText.trim());
           }
 
-          const combinedText = extractedChunks.join('\n').trim();
+          let combinedText = extractedChunks.join('\n').trim();
+          let validCandidates = extractCandidateTokens(combinedText).map(normalizeBdMobile).filter(Boolean);
 
-          if (combinedText) {
-            // Verify at least one valid BD mobile candidate exists in extracted readable text
-            const candidates = extractCandidateTokens(combinedText);
-            const validCandidates = candidates.map(normalizeBdMobile).filter(Boolean);
-
-            if (validCandidates.length === 0) {
-              showStatus(
-                `PDF (${file.name}) থেকে readable text পাওয়া গেছে, কিন্তু কোনো valid 01XXXXXXXXX নম্বর পাওয়া যায়নি।`,
-                'warn'
-              );
-              return;
+          // If stream text had no valid numbers, run canvas/embedded-image extraction fallback
+          if (validCandidates.length === 0) {
+            const fallbackText = await extractPdfViaCanvasFallback(buffer);
+            if (fallbackText) {
+              combinedText = combinedText ? `${combinedText}\n${fallbackText}` : fallbackText;
+              validCandidates = extractCandidateTokens(combinedText).map(normalizeBdMobile).filter(Boolean);
             }
-
-            appendExtractedText(combinedText, `PDF (${file.name})`);
-
-            if (flateFailedCount > 0 && typeof DecompressionStream === 'undefined') {
-              showStatus(
-                `PDF (${file.name}) থেকে ${state.stats.finalCount}টি নম্বর পাওয়া গেছে। এই ব্রাউজারে DecompressionStream না থাকায় কিছু compressed অংশ বাদ পড়েছে।`,
-                'warn'
-              );
-            }
-            return;
           }
 
-          // No readable text extracted: provide clear diagnostic warning without generating fake numbers
-          if (hasImageXObject) {
+          if (combinedText && validCandidates.length > 0) {
+            appendExtractedText(combinedText, `PDF (${file.name})`);
+          } else if (combinedText) {
             showStatus(
-              `PDF (${file.name}) মনে হচ্ছে Scanned / Image-only PDF (এতে selectable text stream নেই)। কোনো fake নম্বর তৈরি করা হয়নি—text/CSV বা image paste করে ব্যবহার করুন।`,
-              'warn'
-            );
-          } else if (flateAttemptedCount > 0 && flateFailedCount === flateAttemptedCount && typeof DecompressionStream === 'undefined') {
-            showStatus(
-              `PDF (${file.name}) FlateDecode compressed, কিন্তু এই ব্রাউজারে DecompressionStream সাপোর্ট নেই। কোনো fake নম্বর তৈরি করা হয়নি।`,
-              'warn'
-            );
-          } else if (hasUnsupportedFilter) {
-            showStatus(
-              `PDF (${file.name}) একটি unsupported compression/image filter ব্যবহার করছে, তাই সরাসরি text extract করা যায়নি। কোনো fake নম্বর তৈরি করা হয়নি।`,
+              `PDF (${file.name}) থেকে text পাওয়া গেছে, কিন্তু কোনো valid 01XXXXXXXXX নম্বর পাওয়া যায়নি।`,
               'warn'
             );
           } else {
             showStatus(
-              `PDF (${file.name}) থেকে কোনো readable text extract করা যায়নি (সম্ভবত scanned/encoded PDF)। কোনো fake নম্বর তৈরি করা হয়নি।`,
+              `PDF (${file.name}) থেকে কোনো readable text বা নম্বর extract করা যায়নি (সম্ভবত scanned বা encoded PDF)।`,
               'warn'
             );
           }
         } catch (err) {
           showStatus(
-            `PDF ফাইল পড়তে সমস্যা হয়েছে: ${err && err.message ? err.message : 'Unable to parse PDF'}। কোনো fake নম্বর তৈরি করা হয়নি।`,
+            `PDF ফাইল পড়তে সমস্যা হয়েছে: ${err && err.message ? err.message : 'Unable to parse PDF'}।`,
             'error'
           );
+        } finally {
+          if (els.fileProcessingNote) {
+            els.fileProcessingNote.textContent =
+              'টিপস: স্ক্যান করা বা টেবিলের image/PDF থেকে স্বয়ংক্রিয়ভাবে নম্বর extract হয়; কোনো নম্বর মিস হলে সরাসরি text box-এ paste করেও ফরম্যাট করতে পারবেন।';
+          }
         }
       }
 
       /**
-       * Handle Image file upload by drawing onto canvas and scanning digit sequences
-       * from filename/metadata or prompting/extracting safely without external errors.
-       * Note: Full heavy neural OCR without external CDN weights is limited in pure static HTML,
-       * so we also check if digits exist in image metadata/text or guide user cleanly.
+       * Handle Image file upload by rendering onto canvas and running automatic
+       * browser-side digit extraction on the image (plus filename if digits exist).
        * @param {File} file
        */
       async function handleImageFile(file) {
         if (!file) return;
         try {
+          if (els.fileProcessingNote) {
+            els.fileProcessingNote.textContent = `Image (${file.name}) থেকে নম্বর extract করা হচ্ছে...`;
+          }
+
           const dataUrl = await new Promise((resolve, reject) => {
             const reader = new FileReader();
             reader.onload = () => resolve(reader.result);
@@ -1243,29 +1438,37 @@
             img.src = String(dataUrl);
           });
 
-          // Render to offscreen canvas to validate dimensions & keep browser responsive
           const canvas = document.createElement('canvas');
-          const maxDim = 1200;
-          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
-          canvas.width = Math.max(1, Math.round((img.width || 1) * scale));
-          canvas.height = Math.max(1, Math.round((img.height || 1) * scale));
+          canvas.width = Math.max(1, img.width || 1);
+          canvas.height = Math.max(1, img.height || 1);
           const ctx = canvas.getContext('2d');
           if (ctx) {
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
           }
 
-          // Check if the filename itself contains phone numbers
-          const nameDigits = extractCandidateTokens(file.name);
-          if (nameDigits.length > 0) {
-            appendExtractedText(nameDigits.join('\n'), `Image Filename (${file.name})`);
+          const ocrExtracted = extractDigitsFromCanvas(canvas);
+          const nameDigits = extractCandidateTokens(file.name).join('\n');
+          const combined = [ocrExtracted, nameDigits].filter(Boolean).join('\n').trim();
+
+          const validFound = extractCandidateTokens(combined).map(normalizeBdMobile).filter(Boolean);
+
+          if (combined && validFound.length > 0) {
+            appendExtractedText(combined, `Image (${file.name})`);
+          } else if (combined) {
+            appendExtractedText(combined, `Image (${file.name})`);
           } else {
             showStatus(
-              `Image (${file.name}, ${img.width}×${img.height}) লোড হয়েছে। Pure offline static mode-এ image থেকে text copy করে বাম পাশের Text Box-এ paste করলে সাথে সাথে 01XXXXXXXXX ফরম্যাট হয়ে যাবে।`,
-              'info'
+              `Image (${file.name}) স্ক্যান করা হয়েছে, কিন্তু কোনো স্পষ্ট নম্বর শনাক্ত হয়নি। পরিষ্কার screenshot/list হলে text box-এ paste করেও ফরম্যাট করতে পারেন।`,
+              'warn'
             );
           }
         } catch (err) {
           showStatus(`Image ফাইল প্রসেস করা যায়নি: ${err && err.message ? err.message : 'Error'}`, 'error');
+        } finally {
+          if (els.fileProcessingNote) {
+            els.fileProcessingNote.textContent =
+              'টিপস: স্ক্যান করা বা টেবিলের image/PDF থেকে স্বয়ংক্রিয়ভাবে নম্বর extract হয়; কোনো নম্বর মিস হলে সরাসরি text box-এ paste করেও ফরম্যাট করতে পারবেন।';
+          }
         }
       }
 
